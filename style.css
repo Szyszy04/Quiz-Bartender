@@ -216,6 +216,10 @@ body {
 }
 
 .library-item h3 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
     margin: 0 0 8px;
     font-size: 18px;
 }
@@ -251,6 +255,26 @@ body {
 
 .library-info li {
     margin-bottom: 4px;
+}
+
+.item-visibility-toggle {
+    flex: 0 0 28px;
+    margin-left: auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #aaa;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.item-visibility-toggle:hover,
+.item-visibility-toggle[aria-pressed="true"] {
+    background: #3a3a3a;
+    color: #fff;
 }
 
 .library-info-section {
