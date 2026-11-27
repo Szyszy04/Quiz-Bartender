@@ -4,6 +4,7 @@
 
 const DATA_FILE = "./data.json";
 const SETTINGS_KEY = "whiskyQuizSettings";
+const HIDDEN_ITEMS_KEY = "whiskyQuizHiddenItems";
 
 
 // ======================================================
@@ -36,6 +37,7 @@ let currentMode = "quiz";
 let settingsReturnScreen = null;
 let flashcards = [];
 let currentFlashcard = 0;
+let hiddenItems = new Set();
 
 
 // ======================================================
@@ -116,6 +118,31 @@ async function loadData() {
         console.error("Błąd ładowania danych:", error);
         alert("Nie udało się załadować dane.json.\n\nUruchom aplikację przez Live Server.");
     }
+}
+
+function loadHiddenItems() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(HIDDEN_ITEMS_KEY) || "[]");
+        hiddenItems = new Set(Array.isArray(saved) ? saved : []);
+    } catch (error) {
+        console.error("Błąd odczytu ukrytych pozycji:", error);
+        hiddenItems = new Set();
+    }
+}
+
+function getItemVisibilityKey(item, category = item._type) {
+    const identity = item.id ?? item.name;
+    return `${category}:${identity}`;
+}
+
+function isItemHidden(item, category = item._type) {
+    return hiddenItems.has(getItemVisibilityKey(item, category));
+}
+
+function toggleItemVisibility(key) {
+    if (hiddenItems.has(key)) hiddenItems.delete(key);
+    else hiddenItems.add(key);
+    localStorage.setItem(HIDDEN_ITEMS_KEY, JSON.stringify([...hiddenItems]));
 }
 
 
@@ -335,7 +362,7 @@ function startQuiz(type) {
     score = 0;
 
     if (type === "distilleries" || type === "all") {
-        const distilleries = filterByGroups(data.distilleries);
+        const distilleries = filterByGroups(data.distilleries).filter(item => !isItemHidden(item, "distilleries"));
         distilleries.forEach(distillery => {
             if (!Array.isArray(distillery.information)) return;
             distillery.information.forEach(info => {
@@ -345,7 +372,7 @@ function startQuiz(type) {
     }
 
     if (type === "whiskies" || type === "all") {
-        const whiskies = filterByGroups(data.whiskies);
+        const whiskies = filterByGroups(data.whiskies).filter(item => !isItemHidden(item, "whiskies"));
         whiskies.forEach(whisky => {
             if (!Array.isArray(whisky.information)) return;
             whisky.information.forEach(info => {
@@ -362,7 +389,7 @@ function startQuiz(type) {
     }
 
     if (type === "gins" || type === "all") {
-        const gins = filterByGroups(data.gins);
+        const gins = filterByGroups(data.gins).filter(item => !isItemHidden(item, "gins"));
         gins.forEach(gin => {
             if (!Array.isArray(gin.information)) return;
             gin.information.forEach(info => {
@@ -372,7 +399,7 @@ function startQuiz(type) {
     }
 
     if (type === "liquers" || type === "all") {
-        const liquers = filterByGroups(data.liquers);
+        const liquers = filterByGroups(data.liquers).filter(item => !isItemHidden(item, "liquers"));
         liquers.forEach(liquer => {
             if (!Array.isArray(liquer.information)) return;
             liquer.information.forEach(info => {
@@ -382,7 +409,7 @@ function startQuiz(type) {
     }
 
     if (type === "rums" || type === "all") {
-        const rums = filterByGroups(data.rums);
+        const rums = filterByGroups(data.rums).filter(item => !isItemHidden(item, "rums"));
         rums.forEach(rum => {
             if (!Array.isArray(rum.information)) return;
             rum.information.forEach(info => {
@@ -399,7 +426,7 @@ function startQuiz(type) {
     }
 
     if (type === "tequilas" || type === "all") {
-        const tequilas = filterByGroups(data.tequilas);
+        const tequilas = filterByGroups(data.tequilas).filter(item => !isItemHidden(item, "tequilas"));
         tequilas.forEach(tequila => {
             if (!Array.isArray(tequila.information)) return;
             tequila.information.forEach(info => {
@@ -446,9 +473,9 @@ function startQuiz(type) {
 
 function startFlashcards(type) {
     const items = getLibraryItems(type);
-    flashcards = allGroups || selectedGroups.length === 0
-        ? items
-        : items.filter(item => !item.group || selectedGroups.includes(item.group));
+    flashcards = items.filter(item => !isItemHidden(item) && (
+        allGroups || selectedGroups.length === 0 || !item.group || selectedGroups.includes(item.group)
+    ));
 
     if (flashcards.length === 0) {
         alert("Nie ma żadnych fiszek dla obecnych ustawień.");
@@ -839,7 +866,7 @@ function getLibraryItems(type = "all") {
         })));
 }
 
-function createLibraryItemElement(item) {
+function createLibraryItemElement(item, options = {}) {
     const element = document.createElement("div");
     element.className = "library-item";
 
@@ -848,6 +875,18 @@ function createLibraryItemElement(item) {
     const category = document.createElement("small");
     category.textContent = ` (${item._category})`;
     heading.appendChild(category);
+    if (options.showVisibilityControl) {
+        const hidden = isItemHidden(item);
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "item-visibility-toggle";
+        toggle.dataset.itemKey = getItemVisibilityKey(item);
+        toggle.textContent = hidden ? "⊘" : "◉";
+        toggle.title = hidden ? "Przywróć pozycję w quizie i fiszkach" : "Wyłącz pozycję z quizu i fiszek";
+        toggle.setAttribute("aria-label", toggle.title);
+        toggle.setAttribute("aria-pressed", String(hidden));
+        heading.appendChild(toggle);
+    }
     element.appendChild(heading);
 
     const tags = document.createElement("div");
@@ -869,6 +908,8 @@ function createLibraryItemElement(item) {
             appendLibraryInfoSection(element, getLibraryFieldLabel(key), value, key === "additionalInfo");
         } else if (key === "sections" && value && typeof value === "object") {
             Object.entries(value).forEach(([title, facts]) => appendLibraryInfoSection(element, title, facts));
+        } else if (item._type === "cocktails") {
+            appendLibraryInfoSection(element, getLibraryFieldLabel(key), value);
         } else if (["aroma", "barrels", "Mash", "material", "distillation", "texture", "type", "style"].includes(key)) {
             const row = document.createElement("div");
             row.className = "library-compact-field";
@@ -910,7 +951,8 @@ function appendLibraryInfoSection(parent, title, value, isAdditional = false) {
     const list = document.createElement("ul");
     list.className = isAdditional ? "library-info additional-info" : "library-info";
     const facts = Array.isArray(value) ? value : [value];
-    facts.filter(hasLibraryValue).forEach(fact => {
+    facts.forEach(fact => {
+        if (!hasLibraryValue(fact)) return;
         const entry = document.createElement("li");
         appendLibraryValue(entry, fact);
         list.appendChild(entry);
@@ -1030,8 +1072,15 @@ function renderLibrary() {
         return;
     }
 
-    items.forEach(item => libraryList.appendChild(createLibraryItemElement(item)));
+    items.forEach(item => libraryList.appendChild(createLibraryItemElement(item, { showVisibilityControl: true })));
 }
+
+libraryList.addEventListener("click", event => {
+    const toggle = event.target.closest(".item-visibility-toggle");
+    if (!toggle) return;
+    toggleItemVisibility(toggle.dataset.itemKey);
+    renderLibrary();
+});
 
 
 // ======================================================
@@ -1175,6 +1224,7 @@ function shuffle(array) {
 
 async function initializeApp() {
     await loadData();
+    loadHiddenItems();
     loadSettings();
     renderGroupOptions();
     renderQuestionCountOptions();
