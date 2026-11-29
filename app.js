@@ -22,6 +22,7 @@ let data = {
     wine: [],
     bitters: [],
     alcoholBasics: [],
+    cocktailAlcoholTypes: [],
     cocktails: []
 };
 
@@ -60,6 +61,7 @@ const libraryList = document.getElementById("library-list");
 const flashcardName = document.getElementById("flashcard-name");
 const flashcardDetails = document.getElementById("flashcard-details");
 const flashcardToggle = document.getElementById("flashcard-toggle");
+const flashcardVisibilityToggle = document.getElementById("flashcard-visibility-toggle");
 const flashcardNext = document.getElementById("flashcard-next");
 const flashcardCurrentElement = document.getElementById("flashcard-current");
 const flashcardTotalElement = document.getElementById("flashcard-total");
@@ -110,6 +112,7 @@ async function loadData() {
         if (!Array.isArray(data.wine)) data.wine = [];
         if (!Array.isArray(data.bitters)) data.bitters = [];
         if (!Array.isArray(data.alcoholBasics)) data.alcoholBasics = [];
+        if (!Array.isArray(data.cocktailAlcoholTypes)) data.cocktailAlcoholTypes = [];
         if (!Array.isArray(data.cocktails)) data.cocktails = [];
 
         console.log("Dane załadowane:");
@@ -348,6 +351,10 @@ function filterByGroups(items) {
     });
 }
 
+function filterVisibleQuizItems(items, category) {
+    return filterByGroups(items).filter(item => !isItemHidden(item, category));
+}
+
 
 // ======================================================
 // START QUIZU
@@ -362,7 +369,7 @@ function startQuiz(type) {
     score = 0;
 
     if (type === "distilleries" || type === "all") {
-        const distilleries = filterByGroups(data.distilleries).filter(item => !isItemHidden(item, "distilleries"));
+        const distilleries = filterVisibleQuizItems(data.distilleries, "distilleries");
         distilleries.forEach(distillery => {
             if (!Array.isArray(distillery.information)) return;
             distillery.information.forEach(info => {
@@ -372,7 +379,7 @@ function startQuiz(type) {
     }
 
     if (type === "whiskies" || type === "all") {
-        const whiskies = filterByGroups(data.whiskies).filter(item => !isItemHidden(item, "whiskies"));
+        const whiskies = filterVisibleQuizItems(data.whiskies, "whiskies");
         whiskies.forEach(whisky => {
             if (!Array.isArray(whisky.information)) return;
             whisky.information.forEach(info => {
@@ -389,7 +396,7 @@ function startQuiz(type) {
     }
 
     if (type === "gins" || type === "all") {
-        const gins = filterByGroups(data.gins).filter(item => !isItemHidden(item, "gins"));
+        const gins = filterVisibleQuizItems(data.gins, "gins");
         gins.forEach(gin => {
             if (!Array.isArray(gin.information)) return;
             gin.information.forEach(info => {
@@ -399,7 +406,7 @@ function startQuiz(type) {
     }
 
     if (type === "liquers" || type === "all") {
-        const liquers = filterByGroups(data.liquers).filter(item => !isItemHidden(item, "liquers"));
+        const liquers = filterVisibleQuizItems(data.liquers, "liquers");
         liquers.forEach(liquer => {
             if (!Array.isArray(liquer.information)) return;
             liquer.information.forEach(info => {
@@ -409,7 +416,7 @@ function startQuiz(type) {
     }
 
     if (type === "rums" || type === "all") {
-        const rums = filterByGroups(data.rums).filter(item => !isItemHidden(item, "rums"));
+        const rums = filterVisibleQuizItems(data.rums, "rums");
         rums.forEach(rum => {
             if (!Array.isArray(rum.information)) return;
             rum.information.forEach(info => {
@@ -426,7 +433,7 @@ function startQuiz(type) {
     }
 
     if (type === "tequilas" || type === "all") {
-        const tequilas = filterByGroups(data.tequilas).filter(item => !isItemHidden(item, "tequilas"));
+        const tequilas = filterVisibleQuizItems(data.tequilas, "tequilas");
         tequilas.forEach(tequila => {
             if (!Array.isArray(tequila.information)) return;
             tequila.information.forEach(info => {
@@ -500,6 +507,10 @@ function renderFlashcard() {
     const item = flashcards[currentFlashcard];
     flashcardName.textContent = item.name;
     flashcardName.setAttribute("aria-expanded", "false");
+    flashcardVisibilityToggle.title = "Wyłącz pozycję z quizu i fiszek";
+    flashcardVisibilityToggle.setAttribute("aria-label", flashcardVisibilityToggle.title);
+    flashcardVisibilityToggle.setAttribute("aria-pressed", "false");
+    flashcardVisibilityToggle.disabled = false;
     flashcardDetails.innerHTML = "";
     flashcardDetails.appendChild(createLibraryItemElement(item));
     flashcardDetails.classList.add("hidden");
@@ -507,6 +518,28 @@ function renderFlashcard() {
     flashcardToggle.disabled = false;
     flashcardNext.disabled = false;
     flashcardCurrentElement.textContent = currentFlashcard + 1;
+}
+
+function hideCurrentFlashcard() {
+    const item = flashcards[currentFlashcard];
+    toggleItemVisibility(getItemVisibilityKey(item));
+    flashcards.splice(currentFlashcard, 1);
+    flashcardTotalElement.textContent = flashcards.length;
+
+    if (flashcards.length === 0) {
+        flashcardName.textContent = "Brak dostępnych fiszek";
+        flashcardName.setAttribute("aria-expanded", "false");
+        flashcardDetails.innerHTML = "";
+        flashcardDetails.classList.add("hidden");
+        flashcardToggle.disabled = true;
+        flashcardNext.disabled = true;
+        flashcardVisibilityToggle.disabled = true;
+        flashcardCurrentElement.textContent = "0";
+        return;
+    }
+
+    currentFlashcard %= flashcards.length;
+    renderFlashcard();
 }
 
 function toggleFlashcardDetails() {
@@ -564,12 +597,12 @@ function createExpertSuggestions(currentQuestionData) {
     expertSuggestions.innerHTML = "";
     let sourceData = [];
 
-    if (currentQuestionData.category === "distillery") sourceData = filterByGroups(data.distilleries);
-    else if (currentQuestionData.category === "whisky") sourceData = filterByGroups(data.whiskies);
-    else if (currentQuestionData.category === "gin") sourceData = filterByGroups(data.gins);
-    else if (currentQuestionData.category === "liquer") sourceData = filterByGroups(data.liquers);
-    else if (currentQuestionData.category === "rum") sourceData = filterByGroups(data.rums);
-    else if (currentQuestionData.category === "tequila") sourceData = filterByGroups(data.tequilas);
+    if (currentQuestionData.category === "distillery") sourceData = filterVisibleQuizItems(data.distilleries, "distilleries");
+    else if (currentQuestionData.category === "whisky") sourceData = filterVisibleQuizItems(data.whiskies, "whiskies");
+    else if (currentQuestionData.category === "gin") sourceData = filterVisibleQuizItems(data.gins, "gins");
+    else if (currentQuestionData.category === "liquer") sourceData = filterVisibleQuizItems(data.liquers, "liquers");
+    else if (currentQuestionData.category === "rum") sourceData = filterVisibleQuizItems(data.rums, "rums");
+    else if (currentQuestionData.category === "tequila") sourceData = filterVisibleQuizItems(data.tequilas, "tequilas");
     const names = sourceData.map(item => item.name);
     names.forEach(name => {
         const option = document.createElement("option");
@@ -690,12 +723,12 @@ function createAnswers(currentQuestionData) {
     answersElement.innerHTML = "";
     let sourceData = [];
 
-    if (currentQuestionData.category === "distillery") sourceData = filterByGroups(data.distilleries);
-    else if (currentQuestionData.category === "whisky") sourceData = filterByGroups(data.whiskies);
-    else if (currentQuestionData.category === "gin") sourceData = filterByGroups(data.gins);
-    else if (currentQuestionData.category === "liquer") sourceData = filterByGroups(data.liquers);
-    else if (currentQuestionData.category === "rum") sourceData = filterByGroups(data.rums);
-    else if (currentQuestionData.category === "tequila") sourceData = filterByGroups(data.tequilas);
+    if (currentQuestionData.category === "distillery") sourceData = filterVisibleQuizItems(data.distilleries, "distilleries");
+    else if (currentQuestionData.category === "whisky") sourceData = filterVisibleQuizItems(data.whiskies, "whiskies");
+    else if (currentQuestionData.category === "gin") sourceData = filterVisibleQuizItems(data.gins, "gins");
+    else if (currentQuestionData.category === "liquer") sourceData = filterVisibleQuizItems(data.liquers, "liquers");
+    else if (currentQuestionData.category === "rum") sourceData = filterVisibleQuizItems(data.rums, "rums");
+    else if (currentQuestionData.category === "tequila") sourceData = filterVisibleQuizItems(data.tequilas, "tequilas");
     let possibleAnswers = sourceData.map(item => item.name);
     possibleAnswers = possibleAnswers.filter(name => name !== currentQuestionData.answer);
     shuffle(possibleAnswers);
@@ -824,7 +857,10 @@ if (closeLibraryButton) {
 }
 
 if (libTypeFilter) {
-    libTypeFilter.addEventListener("change", renderLibrary);
+    libTypeFilter.addEventListener("change", () => {
+        populateLibraryGroups();
+        renderLibrary();
+    });
 }
 
 if (libGroupFilter) {
@@ -832,14 +868,27 @@ if (libGroupFilter) {
 }
 
 function populateLibraryGroups() {
-    const groups = getAvailableGroups();
-    libGroupFilter.innerHTML = '<option value="all">Wszystkie koncerny</option>';
-    groups.forEach(g => {
+    const isCocktailFilter = libTypeFilter.value === "cocktails";
+    const selectedValue = libGroupFilter.value;
+    const options = isCocktailFilter
+        ? getCocktailAlcohols().map(({ id, name }) => ({ value: id, label: name }))
+        : getAvailableGroups().map(group => ({ value: group, label: group }));
+    libGroupFilter.title = isCocktailFilter ? "Rodzaj alkoholu" : "Koncern";
+    libGroupFilter.innerHTML = `<option value="all">${isCocktailFilter ? "Wszystkie rodzaje alkoholu" : "Wszystkie koncerny"}</option>`;
+    options.forEach(({ value, label }) => {
         const opt = document.createElement("option");
-        opt.value = g;
-        opt.textContent = g;
+        opt.value = value;
+        opt.textContent = label;
         libGroupFilter.appendChild(opt);
     });
+    libGroupFilter.value = options.some(option => option.value === selectedValue) ? selectedValue : "all";
+}
+
+function getCocktailAlcohols() {
+    const cocktailIds = new Set(data.cocktails.map(cocktail => Number(cocktail.id)));
+    return data.cocktailAlcoholTypes.filter(type =>
+        Array.isArray(type.cocktailIds) && type.cocktailIds.some(id => cocktailIds.has(Number(id)))
+    );
 }
 
 function getLibraryItems(type = "all") {
@@ -1061,10 +1110,18 @@ function renderLibrary() {
     if (!libraryList) return;
 
     libraryList.innerHTML = "";
-    const group = libGroupFilter.value;
-    let items = getLibraryItems(libTypeFilter.value);
+    const filterValue = libGroupFilter.value;
+    const type = libTypeFilter.value;
+    let items = getLibraryItems(type);
 
-    if (group !== "all") items = items.filter(item => item.group === group);
+    if (filterValue !== "all") {
+        if (type === "cocktails") {
+            const alcoholType = data.cocktailAlcoholTypes.find(category => category.id === filterValue);
+            items = items.filter(item => alcoholType?.cocktailIds.includes(Number(item.id)));
+        } else {
+            items = items.filter(item => item.group === filterValue);
+        }
+    }
     items.sort((a, b) => Number(a.id) - Number(b.id));
 
     if (items.length === 0) {
@@ -1172,6 +1229,7 @@ document.getElementById("flashcards-back-button").addEventListener("click", () =
 
 flashcardName.addEventListener("click", toggleFlashcardDetails);
 flashcardToggle.addEventListener("click", toggleFlashcardDetails);
+flashcardVisibilityToggle.addEventListener("click", hideCurrentFlashcard);
 flashcardNext.addEventListener("click", () => {
     currentFlashcard = (currentFlashcard + 1) % flashcards.length;
     renderFlashcard();
