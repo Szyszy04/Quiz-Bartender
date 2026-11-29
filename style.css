@@ -400,6 +400,21 @@ body {
     opacity: 0.55;
 }
 
+.flashcard-actions .flashcard-visibility-toggle {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    background: #333;
+    color: #aaa;
+    font-size: 19px;
+}
+
+.flashcard-actions .flashcard-visibility-toggle:hover:not(:disabled) {
+    color: white;
+}
+
 .back-button {
     top: 20px;
     left: 20px;
